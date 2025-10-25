@@ -60,6 +60,18 @@ This is pretty simple too.
 mapscii
 ```
 
+### Scriptable camera control
+
+MapSCII can replay scripted camera moves by reading newline-delimited JSON
+commands from `stdin`.
+
+```bash
+node . --cmd-stdin < scripts/sg_flyin.jsonl
+```
+
+See [JSON command pipe (`--cmd-stdin`)](./DOCS/CMD-STDIN.md) for the complete
+command reference and additional examples.
+
 ## Keyboard shortcuts
 
 * Arrows **up**, **down**, **left**, **right** to scroll around

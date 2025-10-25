@@ -63,6 +63,17 @@ const argv = require('yargs')
     default: config.styleFile,
     type: 'string',
   })
+  .option('cmd-stdin', {
+    description: 'Enable JSON command pipe from stdin',
+    default: false,
+    type: 'boolean',
+  })
+  .option('verbose', {
+    alias: 'V',
+    description: 'Enable verbose logging for stdin commands',
+    default: false,
+    type: 'boolean',
+  })
   .strict()
   .argv;
 
@@ -78,10 +89,20 @@ const options = {
   headless: argv.headless,
   source: argv.tile_source,
   styleFile: argv.style_file,
+  verbose: argv.verbose,
+  cmdStdin: argv['cmd-stdin'],
 };
 
 const mapscii = new Mapscii(options);
-mapscii.init().catch((err) => {
+const { createCameraAPI } = require('./src/camera');
+const camera = createCameraAPI({ mapscii });
+mapscii.setCameraAPI(camera);
+mapscii.init().then(() => {
+  if (argv['cmd-stdin']) {
+    const { attachCmdFromStdin } = require('./src/cmdstdin');
+    attachCmdFromStdin(camera, { verbose: argv.verbose });
+  }
+}).catch((err) => {
   console.error('Failed to start MapSCII.');
   console.error(err);
 });

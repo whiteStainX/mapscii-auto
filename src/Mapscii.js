@@ -21,6 +21,8 @@ class Mapscii {
     this.canvas = null;
     this.mouse = null;
 
+    this.camera = null;
+
     this.mouseDragging = false;
     this.mousePosition = {
       x: 0,
@@ -40,8 +42,12 @@ class Mapscii {
     };
   }
 
+  setCameraAPI(camera) {
+    this.camera = camera;
+  }
+
   async init() {
-    if (!config.headless) {
+    if (!config.headless && !config.cmdStdin) {
       this._initKeyboard();
       this._initMouse();
     }
@@ -214,6 +220,10 @@ class Mapscii {
     let draw = true;
     switch (key.name) {
       case 'q':
+        if (this.camera && this.camera.quit) {
+          this.camera.quit();
+          return;
+        }
         if (config.quitCallback) {
           config.quitCallback();
         } else {
@@ -221,27 +231,51 @@ class Mapscii {
         }
         break;
       case 'a':
-        this.zoomBy(config.zoomStep);
+        if (this.camera) {
+          this.camera.zoom(config.zoomStep);
+        } else {
+          this.zoomBy(config.zoomStep);
+        }
         break;
       case 'y':
       case 'z':
-        this.zoomBy(-config.zoomStep);
+        if (this.camera) {
+          this.camera.zoom(-config.zoomStep);
+        } else {
+          this.zoomBy(-config.zoomStep);
+        }
         break;
       case 'left':
       case 'h':
-        this.moveBy(0, -8/Math.pow(2, this.zoom));
+        if (this.camera && this.camera.panByLatLon) {
+          this.camera.panByLatLon(0, -8/Math.pow(2, this.zoom));
+        } else {
+          this.moveBy(0, -8/Math.pow(2, this.zoom));
+        }
         break;
       case 'right':
       case 'l':
-        this.moveBy(0, 8/Math.pow(2, this.zoom));
+        if (this.camera && this.camera.panByLatLon) {
+          this.camera.panByLatLon(0, 8/Math.pow(2, this.zoom));
+        } else {
+          this.moveBy(0, 8/Math.pow(2, this.zoom));
+        }
         break;
       case 'up':
       case 'k':
-        this.moveBy(6/Math.pow(2, this.zoom), 0);
+        if (this.camera && this.camera.panByLatLon) {
+          this.camera.panByLatLon(6/Math.pow(2, this.zoom), 0);
+        } else {
+          this.moveBy(6/Math.pow(2, this.zoom), 0);
+        }
         break;
       case 'down':
       case 'j':
-        this.moveBy(-6/Math.pow(2, this.zoom), 0);
+        if (this.camera && this.camera.panByLatLon) {
+          this.camera.panByLatLon(-6/Math.pow(2, this.zoom), 0);
+        } else {
+          this.moveBy(-6/Math.pow(2, this.zoom), 0);
+        }
         break;
       case 'c':
         config.useBraille = !config.useBraille;
@@ -251,8 +285,16 @@ class Mapscii {
     }
 
     if (draw) {
-      this._draw();
+      if (this.camera && this.camera.requestRender) {
+        this.camera.requestRender();
+      } else {
+        this._draw();
+      }
     }
+  }
+
+  draw() {
+    this._draw();
   }
 
   _draw() {
@@ -307,6 +349,21 @@ class Mapscii {
       lon: lon,
       lat: lat,
     });
+  }
+
+  setZoom(zoom) {
+    const delta = zoom - this.zoom;
+    if (delta !== 0) {
+      this.zoomBy(delta);
+    }
+  }
+
+  getCameraState() {
+    return {
+      center: { lat: this.center.lat, lon: this.center.lon },
+      zoom: this.zoom,
+      minZoom: this.minZoom,
+    };
   }
 }
 
