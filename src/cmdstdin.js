@@ -20,7 +20,15 @@ function attachCmdFromStdin(api, options = {}) {
     }
   }
 
-  rl.on('line', async (line) => {
+  let queue = Promise.resolve();
+
+  function enqueue(task) {
+    queue = queue.then(() => task()).catch((error) => {
+      logVerbose('command error:', error.message);
+    });
+  }
+
+  rl.on('line', (line) => {
     const text = line.trim();
     if (!text) {
       return;
@@ -33,43 +41,53 @@ function attachCmdFromStdin(api, options = {}) {
       return;
     }
 
-    switch (message.cmd) {
-      case 'setView':
-        api.setView(message);
-        logVerbose('setView', message);
-        break;
-      case 'zoom': {
-        const delta = message.delta != null ? message.delta : 0;
-        api.zoom(delta);
-        logVerbose('zoom', delta);
-        break;
-      }
-      case 'pan': {
-        const dx = message.dx != null ? message.dx : 0;
-        const dy = message.dy != null ? message.dy : 0;
-        api.pan(dx, dy);
-        logVerbose('pan', dx, dy);
-        break;
-      }
-      case 'flyTo':
-        await api.flyTo(message);
-        logVerbose('flyTo', message);
-        break;
-      case 'renderStep':
-        if (typeof api.renderStep === 'function') {
-          api.renderStep();
+    enqueue(async () => {
+      switch (message.cmd) {
+        case 'setView':
+          await api.setView(message);
+          logVerbose('setView', message);
+          break;
+        case 'zoom': {
+          const delta = message.delta != null ? message.delta : 0;
+          await api.zoom(delta);
+          logVerbose('zoom', delta);
+          break;
         }
-        logVerbose('renderStep');
-        break;
-      case 'quit':
-        if (typeof api.quit === 'function') {
-          api.quit();
+        case 'pan': {
+          const dx = message.dx != null ? message.dx : 0;
+          const dy = message.dy != null ? message.dy : 0;
+          await api.pan(dx, dy);
+          logVerbose('pan', dx, dy);
+          break;
         }
-        logVerbose('quit');
-        break;
-      default:
-        logVerbose('unknown command ignored:', message.cmd);
-    }
+        case 'flyTo':
+          await api.flyTo(message);
+          logVerbose('flyTo', message);
+          break;
+        case 'renderStep':
+          if (typeof api.renderStep === 'function') {
+            await api.renderStep();
+          }
+          logVerbose('renderStep');
+          break;
+        case 'wait': {
+          const ms = Math.max(0, Number(message.ms) || 0);
+          logVerbose('wait', ms);
+          if (ms > 0) {
+            await new Promise((resolve) => setTimeout(resolve, ms));
+          }
+          break;
+        }
+        case 'quit':
+          logVerbose('quit');
+          if (typeof api.quit === 'function') {
+            await api.quit();
+          }
+          break;
+        default:
+          logVerbose('unknown command ignored:', message.cmd);
+      }
+    });
   });
 
   rl.on('close', () => {

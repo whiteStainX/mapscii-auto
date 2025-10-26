@@ -30,9 +30,24 @@ function createCameraAPI({ mapscii }) {
 
   let tween = null;
   let frameHandle = null;
+  let lastRender = Promise.resolve();
+
+  function waitForIdle() {
+    return lastRender;
+  }
 
   function requestRender() {
-    mapscii.draw();
+    const run = (async () => {
+      if (mapscii.renderer && mapscii.renderer.isDrawing) {
+        await lastRender;
+      }
+      const result = mapscii.draw();
+      if (result && typeof result.then === 'function') {
+        await result;
+      }
+    })();
+    lastRender = run.catch(() => {});
+    return lastRender;
   }
 
   function cancelTween() {
@@ -72,7 +87,7 @@ function createCameraAPI({ mapscii }) {
     if (typeof zoom === 'number') {
       applyZoom(zoom);
     }
-    requestRender();
+    return requestRender();
   }
 
   function zoom(delta = 0) {
@@ -80,7 +95,7 @@ function createCameraAPI({ mapscii }) {
     if (delta) {
       mapscii.zoomBy(delta);
     }
-    requestRender();
+    return requestRender();
   }
 
   function pan(dx = 0, dy = 0) {
@@ -95,7 +110,7 @@ function createCameraAPI({ mapscii }) {
       baseZoom
     );
     applyCenter(next.lat, next.lon);
-    requestRender();
+    return requestRender();
   }
 
   function panByLatLon(lat = 0, lon = 0) {
@@ -103,7 +118,7 @@ function createCameraAPI({ mapscii }) {
     if (lat !== 0 || lon !== 0) {
       mapscii.moveBy(lat, lon);
     }
-    requestRender();
+    return requestRender();
   }
 
   function getEasing(name) {
@@ -131,8 +146,7 @@ function createCameraAPI({ mapscii }) {
       const easing = getEasing(ease);
 
       if (duration === 0) {
-        setView(end);
-        resolve();
+        Promise.resolve(setView(end)).then(resolve);
         return;
       }
 
@@ -154,7 +168,7 @@ function createCameraAPI({ mapscii }) {
         requestRender();
         if (t >= 1) {
           tween = null;
-          resolve();
+          waitForIdle().then(resolve);
           return false;
         }
         return true;
@@ -193,8 +207,9 @@ function createCameraAPI({ mapscii }) {
     tick(performance.now());
   }
 
-  function quit() {
+  async function quit() {
     cancelTween();
+    await waitForIdle();
     if (config.quitCallback) {
       config.quitCallback();
     } else {
@@ -212,6 +227,7 @@ function createCameraAPI({ mapscii }) {
     tick,
     quit,
     requestRender,
+    waitForIdle,
   };
 }
 

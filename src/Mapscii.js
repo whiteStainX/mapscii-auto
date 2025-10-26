@@ -294,14 +294,27 @@ class Mapscii {
   }
 
   draw() {
-    this._draw();
+    return this._draw();
   }
 
   _draw() {
-    this.renderer.draw(this.center, this.zoom).then((frame) => {
+    if (!this.renderer) {
+      return Promise.resolve();
+    }
+
+    if (this.renderer.isDrawing) {
+      this.notify('renderer is busy');
+      return Promise.resolve();
+    }
+
+    return this.renderer.draw(this.center, this.zoom).then((frame) => {
       this._write(frame);
       this.notify(this._getFooter());
-    }).catch(() => {
+      return frame;
+    }).catch((error) => {
+      if (error) {
+        console.error(error);
+      }
       this.notify('renderer is busy');
     });
   }
