@@ -3,4 +3,5 @@
 {"cmd":"flyTo","lon":103.851959,"lat":1.29027,"zoom":12,"ms":1000}
 {"cmd":"pan","dx":60,"dy":-20}
 {"cmd":"zoom","delta":1}
+{"cmd":"wait","ms":500}
 {"cmd":"quit"}
